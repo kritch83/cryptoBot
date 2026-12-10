@@ -756,3 +756,19 @@ Oct 23 - entry trigger price (Controls -> Buy, CLI key e)
   - Tested: 27 scripted logic checks, a paper-mode --simulate run of the full
     wait -> hit -> buy -> sell -> wait -> buy cycle, and the dashboard flows in
     a sandboxed copy (no .env, own data dir).
+
+Oct 25 - fix: buy trails stuck re-arming after a gap down (HYPE)
+  - Symptom: HYPE resumed after buys were paused while price fell to $76.38,
+    far below its grid level ($83.467). The buy-trail armed, then disarmed on
+    the next uptick ("back above arm"), re-armed a cent higher, and repeated --
+    ~25 cycles in 4 minutes, never buying.
+  - Cause: handle_buy_trail and handle_initial_entry_trail disarmed when price
+    rose back above the price the trail ARMED at (and on >=, so even a flat
+    tick). After a gap that price sits far below the grid level, so any uptick
+    killed the trail before its +trail_buy_pct bounce could fire.
+  - Fix: disarm only when price climbs back above the grid / entry LEVEL
+    (last_buy*(1-drop_pct), or initial_entry_high*(1-drop_pct)) -- mirroring
+    the sell trail, which already disarms below its take-profit threshold.
+    Normal trading is unchanged; trigger-armed entry trails still never disarm.
+  - Verified by replaying HYPE's logged prices: old code armed 12x and never
+    bought; fixed code armed once and bought level 5 at $76.79.

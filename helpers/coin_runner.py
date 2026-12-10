@@ -81,10 +81,14 @@ def handle_initial_entry_trail(state: State, price: float, cfg: dict, log: loggi
         state.trailing_buy = TrailState()
         return action
 
-    if state.trailing_buy.armed_at_price is not None and price >= state.trailing_buy.armed_at_price:
+    # Same rule as the grid trail: disarm back above the entry LEVEL, not the
+    # (possibly much lower) price it armed at. armed_at_price=None is a trail
+    # armed by the entry trigger, which never disarms itself.
+    arm_level = state.initial_entry_high * (1 - drop_pct)
+    if state.trailing_buy.armed_at_price is not None and price > arm_level:
         log.info(
             f"[{state.mode.upper()}] INITIAL-ENTRY TRAIL DISARMED "
-            f"price=${price:.{pp}f} back above arm ${state.trailing_buy.armed_at_price:.{pp}f}"
+            f"price=${price:.{pp}f} back above entry level ${arm_level:.{pp}f}"
         )
         state.trailing_buy = TrailState()
 
@@ -172,10 +176,16 @@ def handle_buy_trail(state: State, price: float, cfg: dict, log: logging.LoggerA
         state.trailing_buy = TrailState()
         return action
 
-    if state.trailing_buy.armed_at_price is not None and price >= state.trailing_buy.armed_at_price:
+    # Disarm only when price climbs back above the GRID level that armed it --
+    # mirror of the sell trail, which disarms below its take-profit threshold.
+    # Not the price the trail happened to arm at: after a gap down (a pause, a
+    # restart, a feed outage) that sits far below the grid level, so "back above
+    # arm" meant any uptick -- the trail disarmed before every bounce, re-armed a
+    # cent higher next tick, and never bought.
+    if state.trailing_buy.armed_at_price is not None and price > trigger_price:
         log.info(
             f"[{state.mode.upper()}] BUY-TRAIL DISARMED price=${price:.{pp}f} "
-            f"back above arm ${state.trailing_buy.armed_at_price:.{pp}f}"
+            f"back above grid level ${trigger_price:.{pp}f}"
         )
         state.trailing_buy = TrailState()
 
