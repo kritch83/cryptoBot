@@ -258,12 +258,23 @@ pre.log {
      overflow-anchor:none keeps the browser from anchoring the page scroll to
      text we replace every few seconds -- that combination is what made the page
      jump when new lines landed while scrolled to the bottom. */
-  margin: 0; padding: 11px 13px; height: 300px; overflow: auto; overflow-anchor: none;
+  margin: 0; padding: 11px 13px; height: min(600px, 70vh); overflow: auto; overflow-anchor: none;
   background: #0a0d12; border: 1px solid var(--line); border-radius: 8px;
   font-family: var(--mono); font-size: 11.5px; line-height: 1.55;
   color: #a9b3bf; white-space: pre-wrap; word-break: break-word;
 }
 pre.log .hl { color: var(--amber); }
+
+/* --- recent trades ------------------------------------------------------- */
+#trades-sec .chart-head { margin-bottom: 10px; }
+.trades-symbol { width: auto; min-width: 9em; }
+#trades a.sym { color: var(--text); text-decoration: none; }
+#trades a.sym:hover { color: var(--blue); text-decoration: underline; }
+#trades .side { font-weight: 600; font-size: 11.5px; letter-spacing: .04em; }
+#trades .side.buy { color: var(--blue); }
+#trades .side.sell { color: var(--amber); }
+#trades td.reason { max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
+.trades-foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 
 /* --- charts -------------------------------------------------------------- */
 .chart { width: 100%; display: block; }

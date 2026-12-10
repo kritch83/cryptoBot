@@ -1066,6 +1066,22 @@ def _make_app(ctx: DashboardContext):
         # Off the event loop, so a dashboard refresh can't stall the coin tasks.
         return web.json_response(await asyncio.to_thread(trade_history.summary, symbol, limit))
 
+    @routes.get("/api/fills")
+    async def fills(request):
+        """Every coin's buys and sells, newest first (the Recent trades list)."""
+        symbol = request.query.get("symbol") or None
+        if symbol:
+            symbol = symbol.replace("_", "/")
+        kind = request.query.get("kind") or None
+        if kind not in (None, "buy", "sell"):
+            raise web.HTTPBadRequest(text="kind must be buy or sell")
+        try:
+            limit = min(5000, max(1, int(request.query.get("limit", 200))))
+        except ValueError:
+            limit = 200
+        return web.json_response(
+            await asyncio.to_thread(trade_history.recent_fills, symbol, kind, limit))
+
     @routes.get("/api/log")
     async def log(request):
         symbol = request.query.get("symbol") or None

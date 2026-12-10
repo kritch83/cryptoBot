@@ -772,3 +772,14 @@ Oct 25 - fix: buy trails stuck re-arming after a gap down (HYPE)
     Normal trading is unchanged; trigger-armed entry trails still never disarm.
   - Verified by replaying HYPE's logged prices: old code armed 12x and never
     bought; fixed code armed once and bought level 5 at $76.79.
+
+Dec 10 - dashboard: Recent trades list (all coins) + longer bot log.
+  - New "Recent trades" section above the Bot log: every booked buy and sell
+    from the logs, all coins, newest first. All / Buys / Sells filter and a
+    coin picker (both remembered); 200 rows, "Show more" adds 200 at a time.
+    Columns: time (local), coin (click -> opens its panel), side + level,
+    price, qty, value (buy cost / sell net), fee, realized (sells), reason.
+  - New GET /api/fills?limit=&kind=buy|sell&symbol= (trade_history.recent_fills),
+    reusing the same cached log parse as the fee and PnL totals.
+  - Bot log now shows the last 420 lines (was 140) in a box about twice as tall.
+  NOTE: restart the bot to pick up the new endpoint.

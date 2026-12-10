@@ -229,6 +229,29 @@ def fee_totals(symbol: Optional[str] = None) -> dict:
     }
 
 
+def recent_fills(symbol: Optional[str] = None, kind: Optional[str] = None,
+                 limit: int = 200) -> dict:
+    """Buys and sells across all coins, newest first, for the trades list.
+
+    `kind` narrows to "buy" or "sell"; `symbol` to one coin. `symbols` lists
+    every coin with a fill in the logs regardless of the filters, so the
+    dashboard's coin picker doesn't shrink to the one coin being viewed.
+    """
+    buys = all_fills("buy")
+    sells = all_fills("sell")
+    symbols = sorted({t["symbol"] for t in (*buys, *sells)})
+    pool = [*(buys if kind in (None, "buy") else ()),
+            *(sells if kind in (None, "sell") else ())]
+    if symbol is not None:
+        pool = [t for t in pool if t["symbol"] == symbol]
+    pool.sort(key=lambda t: t["ts"], reverse=True)
+    return {
+        "fills":   pool[:limit],
+        "total":   len(pool),
+        "symbols": symbols,
+    }
+
+
 def summary(symbol: Optional[str] = None, limit: int = 200) -> dict:
     """Trade list + the aggregates the dashboard charts.
 

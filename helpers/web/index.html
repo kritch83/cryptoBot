@@ -106,6 +106,35 @@
     </details>
   </section>
 
+  <section id="trades-sec">
+    <div class="chart-head">
+      <h2 style="margin:0">Recent trades <span class="dim small">all coins, newest first · from logs</span></h2>
+      <span class="spacer" style="flex:1"></span>
+      <span id="trades-kind" class="seg"></span>
+      <select id="trades-symbol" class="trades-symbol"><option value="">All coins</option></select>
+    </div>
+    <div class="panel" style="overflow-x:auto">
+      <table id="trades">
+        <thead><tr>
+          <th class="l">Time</th>
+          <th class="l">Coin</th>
+          <th class="l">Side</th>
+          <th>Price</th>
+          <th class="hide-sm">Qty</th>
+          <th>Value</th>
+          <th class="hide-sm">Fee</th>
+          <th>Realized</th>
+          <th class="l hide-sm">Reason</th>
+        </tr></thead>
+        <tbody id="trades-body"></tbody>
+      </table>
+    </div>
+    <div class="trades-foot small">
+      <span id="trades-count" class="muted"></span>
+      <button id="btn-trades-more" class="tiny" hidden>Show 200 more</button>
+    </div>
+  </section>
+
   <section id="log-sec">
     <h2>Bot log
       <button id="btn-log-refresh" class="tiny" style="margin-left:8px">Refresh</button>

@@ -17,6 +17,10 @@ const S = {
   chartScope: null,    // null = all coins
   equity: null,        // /api/equity points for the selected range
   fees: null,          // /api/fees totals, account-wide
+  trades: null,        // /api/fills -- the Recent trades list
+  tradeKind: '',       // '' = buys and sells, else 'buy' / 'sell'
+  tradeSymbol: '',     // '' = all coins
+  tradeLimit: 200,     // grows by TRADES_PAGE on "Show more"
   valueDays: null,     // account-value range in days, 0 = all (see VALUE_RANGES)
   drawn: {},           // chart -> data key last drawn, to skip identical redraws
   sort: { key: 'index', dir: 1 },
@@ -1957,11 +1961,138 @@ async function loadHistory() {
   }
 }
 
+/* --- recent trades ------------------------------------------------------ */
+
+const TRADES_PAGE = 200;
+const TRADE_KINDS = [['All', ''], ['Buys', 'buy'], ['Sells', 'sell']];
+
+function buildTradeFilters() {
+  const host = $('#trades-kind');
+  host.replaceChildren(...TRADE_KINDS.map(([label, kind]) => {
+    const b = el('button', kind === S.tradeKind ? 'on' : '', label);
+    b.onclick = () => {
+      S.tradeKind = kind;
+      storeSet('tradeKind', kind);
+      for (const other of host.children) other.classList.toggle('on', other === b);
+      S.tradeLimit = TRADES_PAGE;
+      loadTrades();
+    };
+    return b;
+  }));
+  $('#trades-symbol').onchange = (e) => {
+    S.tradeSymbol = e.target.value;
+    storeSet('tradeSymbol', S.tradeSymbol);
+    S.tradeLimit = TRADES_PAGE;
+    loadTrades();
+  };
+  $('#btn-trades-more').onclick = () => {
+    S.tradeLimit += TRADES_PAGE;
+    loadTrades();
+  };
+}
+
+/* "Show more" asks for a bigger limit rather than the next page: fills land
+   at the top while the reader is scrolling, and an offset would then repeat or
+   skip rows at the page boundary. */
+async function loadTrades() {
+  const q = new URLSearchParams({ limit: S.tradeLimit });
+  if (S.tradeKind) q.set('kind', S.tradeKind);
+  if (S.tradeSymbol) q.set('symbol', S.tradeSymbol.replace('/', '_'));
+  try {
+    S.trades = await api('/api/fills?' + q);
+    renderTrades();
+  } catch (err) {
+    $('#trades-body').innerHTML =
+      `<tr><td class="l neg" colspan="9">${esc(err.message)}</td></tr>`;
+  }
+}
+
+/* Coin's own price precision when it's in the snapshot; otherwise enough
+   decimals to show a sub-dollar coin's movement. */
+function tradePrice(symbol, value) {
+  const coin = S.snap && S.snap.coins.find((c) => c.symbol === symbol);
+  const prec = coin ? coin.price_prec : (value >= 100 ? 2 : value >= 1 ? 4 : 6);
+  return price(value, prec);
+}
+
+function tradeTime(ts) {
+  const d = new Date(ts * 1000);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return d.toLocaleString(undefined, {
+    month: 'short', day: 'numeric', year: sameYear ? undefined : '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+}
+
+function renderTrades() {
+  const t = S.trades;
+  if (!t) return;
+
+  // Keep the coin picker in step with what the logs hold, and keep a stored
+  // choice selected even if that coin has no fills left.
+  const pick = $('#trades-symbol');
+  const symbols = [...new Set([...t.symbols, ...(S.tradeSymbol ? [S.tradeSymbol] : [])])].sort();
+  const optKey = symbols.join(',');
+  if (pick.dataset.key !== optKey) {
+    pick.dataset.key = optKey;
+    pick.replaceChildren(new Option('All coins', ''), ...symbols.map((s) => new Option(s, s)));
+  }
+  pick.value = S.tradeSymbol;
+
+  const shown = t.fills.length;
+  setText($('#trades-count'), t.total
+    ? `showing ${shown.toLocaleString()} of ${t.total.toLocaleString()}`
+    : '');
+  $('#btn-trades-more').hidden = shown >= t.total;
+
+  // Rebuild rows only when the list itself changed, so the 30s refresh leaves
+  // a reader's scroll and text selection alone.
+  const key = `${S.tradeKind}|${S.tradeSymbol}|${shown}|${t.total}|` +
+    (shown ? `${t.fills[0].ts}|${t.fills[shown - 1].ts}` : '');
+  if (S.drawn.trades === key) return;
+  S.drawn.trades = key;
+
+  const body = $('#trades-body');
+  if (!shown) {
+    body.innerHTML = '<tr><td class="l muted" colspan="9">No fills found in the logs.</td></tr>';
+    return;
+  }
+  body.innerHTML = t.fills.map((f) => {
+    const buy = f.kind === 'buy';
+    const side = buy
+      ? `<span class="side buy">BUY</span> <span class="dim">L${f.level}</span>`
+      : `<span class="side sell">SELL</span>` +
+        (f.partial ? ' <span class="dim">partial</span>' : ` <span class="dim">×${f.levels}</span>`);
+    const realized = buy ? '<span class="dim">—</span>'
+      : `<span class="${cls(f.realized)}">${esc(usdSigned(f.realized))}</span>` +
+        ` <span class="dim">${esc(pct(f.pct))}</span>`;
+    const mode = f.mode && f.mode !== 'live' ? ` <span class="badge plain">${esc(f.mode)}</span>` : '';
+    return `<tr>` +
+      `<td class="l num dim" title="${esc(f.time)} UTC">${esc(tradeTime(f.ts))}</td>` +
+      `<td class="l"><a href="#" class="sym" data-symbol="${esc(f.symbol)}">${esc(f.symbol.split('/')[0])}</a>${mode}</td>` +
+      `<td class="l">${side}</td>` +
+      `<td class="num">${esc(tradePrice(f.symbol, f.price))}</td>` +
+      `<td class="num hide-sm">${esc(qty(f.qty))}</td>` +
+      `<td class="num">${esc(usd(buy ? f.cost_usd : f.net_usd))}</td>` +
+      `<td class="num dim hide-sm">${esc(usd(f.fee_usd))}</td>` +
+      `<td class="num">${realized}</td>` +
+      `<td class="l dim small hide-sm reason" title="${esc(f.reason)}">${esc(f.reason)}</td>` +
+      `</tr>`;
+  }).join('');
+  for (const a of body.querySelectorAll('a.sym')) {
+    a.onclick = (e) => {
+      e.preventDefault();
+      openCoin(a.dataset.symbol);
+      $('#coins-sec').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+}
+
 /* --- main log ------------------------------------------------------------ */
 
 async function loadLog() {
   try {
-    const res = await api('/api/log?limit=140');
+    const res = await api('/api/log?limit=420');
     setLogText($('#log'), res.lines.join('\n'), S.logFollow);
   } catch (err) {
     $('#log').textContent = err.message;
@@ -2232,16 +2363,21 @@ async function boot() {
   }
   S.valueDays = Number(storeGet('valueDays', 7));
   buildValueRanges();
+  S.tradeKind = storeGet('tradeKind', '');
+  if (!['', 'buy', 'sell'].includes(S.tradeKind)) S.tradeKind = '';
+  S.tradeSymbol = String(storeGet('tradeSymbol', ''));
+  buildTradeFilters();
   window.addEventListener('resize', () => { S.drawn = {}; render(); });
 
   await refresh();
   await loadHistory();
   await loadEquity();
   await loadFees();
+  await loadTrades();
   await loadLog();
 
   setInterval(() => { if (S.polling) refresh(); }, POLL_MS);
-  setInterval(() => { if (S.polling) loadHistory(); }, HISTORY_MS);
+  setInterval(() => { if (S.polling) { loadHistory(); loadTrades(); } }, HISTORY_MS);
   setInterval(() => { if (S.polling) { loadEquity(); loadFees(); } }, 60000);
   setInterval(() => { if (S.polling && S.logFollow) loadLog(); }, 6000);
 }
