@@ -20,7 +20,7 @@ const S = {
   trades: null,        // /api/fills -- the Recent trades list
   tradeKind: '',       // '' = buys and sells, else 'buy' / 'sell'
   tradeSymbol: '',     // '' = all coins
-  tradeLimit: 200,     // grows by TRADES_PAGE on "Show more"
+  tradeLimit: 50,      // grows by TRADES_PAGE on "Show more"
   valueDays: null,     // account-value range in days, 0 = all (see VALUE_RANGES)
   drawn: {},           // chart -> data key last drawn, to skip identical redraws
   sort: { key: 'index', dir: 1 },
@@ -1963,7 +1963,7 @@ async function loadHistory() {
 
 /* --- recent trades ------------------------------------------------------ */
 
-const TRADES_PAGE = 200;
+const TRADES_PAGE = 50;
 const TRADE_KINDS = [['All', ''], ['Buys', 'buy'], ['Sells', 'sell']];
 
 function buildTradeFilters() {

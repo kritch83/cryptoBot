@@ -153,7 +153,7 @@ http://[hostIP]:8787/?token=DASHBOARD_TOKEN; the token is kept in a cookie after
   or has unbooked PnL — retire it first).
 - Realized-PnL equity curve, parsed out of the log.
 - Recent trades: every buy and sell across all coins in one table, newest
-  first, filterable by side (All / Buys / Sells) and coin, 200 rows at a time
+  first, filterable by side (All / Buys / Sells) and coin, 50 rows at a time
   ("Show more"). Click a coin to open its panel.
 - Bot log: the last 420 lines of the live log, following new lines as they land.
 - Coin logos, fetched once to `data/icons/` and served locally afterwards.

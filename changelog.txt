@@ -783,3 +783,6 @@ Dec 10 - dashboard: Recent trades list (all coins) + longer bot log.
     reusing the same cached log parse as the fee and PnL totals.
   - Bot log now shows the last 420 lines (was 140) in a box about twice as tall.
   NOTE: restart the bot to pick up the new endpoint.
+
+Dec 10 - dashboard: Recent trades shows 50 rows at a time (was 200); "Show more"
+  adds 50. Bot log unchanged (420 lines).
