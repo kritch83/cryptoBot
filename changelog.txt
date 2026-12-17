@@ -799,3 +799,6 @@ Dec 17 - dashboard: 24h change column + alerts row.
     paused / buying paused / waiting for trigger $X). "No alerts" when empty.
   - Snapshot gains change_24h, pending_buy and pending_sell per coin.
   NOTE: restart the bot to pick up the new snapshot fields.
+
+Dec 17 - dashboard: period cards (Realized today / 7 / 30 / 90 days) moved up,
+  directly under the Totals cards (above Alerts).
