@@ -231,6 +231,21 @@ def _next_sell(state: State, cfg: dict, price: Optional[float]) -> dict:
     return {"kind": "idle", "label": "No open positions"}
 
 
+def _change_24h(ctx: DashboardContext, symbol: str) -> Optional[float]:
+    """Rolling 24-hour % change from the last ticker the price stream received.
+
+    ccxt.pro keeps the latest ticker per symbol in exchange.tickers; Kraken's
+    WebSocket ticker carries a 24h change_pct that ccxt maps to "percentage".
+    No extra API call. None in --simulate (no tickers) or before the first tick.
+    """
+    try:
+        ticker = (getattr(ctx.exchange, "tickers", None) or {}).get(symbol) or {}
+        value = ticker.get("percentage")
+        return None if value is None else float(value)
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def _coin_snapshot(ctx: DashboardContext, cfg: dict, index: int) -> dict:
     symbol = cfg["symbol"]
     state = ctx.states[symbol]
@@ -255,6 +270,7 @@ def _coin_snapshot(ctx: DashboardContext, cfg: dict, index: int) -> dict:
         "active": True,
         "price_prec": cfg["price_prec"],
         "price": price,
+        "change_24h": _change_24h(ctx, symbol),
         "paused": state.paused,
         "mode": state.mode,
         # Commands are drained on the coin's next price tick. On a quiet pair
@@ -289,6 +305,18 @@ def _coin_snapshot(ctx: DashboardContext, cfg: dict, index: int) -> dict:
         "trailing_sell": _trail_dict(state.trailing_sell, price, cfg["trail_sell_pct"], "sell"),
         "next_buy": _next_buy(state, cfg, price),
         "next_sell": _next_sell(state, cfg, price),
+        # Resting orders as they are, independent of what next_buy/next_sell
+        # choose to headline -- the alerts row lists every one.
+        "pending_buy": (None if state.pending_buy_order is None else
+                        {"price": state.pending_buy_order.limit_price,
+                         "qty": state.pending_buy_order.qty_coin,
+                         "level": state.pending_buy_order.level,
+                         "delta_pct": _delta_pct(state.pending_buy_order.limit_price, price)}),
+        "pending_sell": (None if state.pending_sell_order is None else
+                         {"price": state.pending_sell_order.limit_price,
+                          "qty": state.pending_sell_order.qty_coin,
+                          "manual": state.pending_sell_order.manual,
+                          "delta_pct": _delta_pct(state.pending_sell_order.limit_price, price)}),
         "positions": [
             {"level": p.level, "qty": p.qty_coin, "entry_price": p.entry_price,
              "fee_usd": p.fee_usd, "ts": p.ts,

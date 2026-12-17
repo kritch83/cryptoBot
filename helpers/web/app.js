@@ -581,6 +581,72 @@ function renderTotals(snap) {
   renderCards($('#totals'), 'tcard:', cards);
 }
 
+/* --- alerts ------------------------------------------------------------- */
+
+const GRID_ALERT_PCT = 0.85;
+
+/* What needs a look right now, as chips: grids maxed out or 85%+ used, every
+   resting order on the exchange, and every running coin holding nothing.
+   Built from the snapshot already polled -- no extra request. */
+function alertList(snap) {
+  const out = [];
+  const tick = (s) => s.split('/')[0];
+  for (const c of snap.coins) {
+    const used = c.max_levels ? c.levels / c.max_levels : 0;
+    if (c.max_levels && c.levels >= c.max_levels) {
+      out.push({ rank: 0, kind: 'maxed', c, text: `${tick(c.symbol)} · MAXED OUT ${c.levels}/${c.max_levels}` });
+    } else if (used >= GRID_ALERT_PCT) {
+      out.push({ rank: 1, kind: 'full', c,
+                 text: `${tick(c.symbol)} · nearly full ${c.levels}/${c.max_levels}` });
+    }
+    if (c.pending_sell) {
+      const o = c.pending_sell;
+      out.push({ rank: 2, kind: 'order', key: 'sell', c,
+                 text: `${tick(c.symbol)} · ${o.manual ? 'target' : 'limit'} sell ` +
+                       `${price(o.price, c.price_prec)} ${pct(o.delta_pct)}` });
+    }
+    if (c.pending_buy) {
+      const o = c.pending_buy;
+      out.push({ rank: 2, kind: 'order', key: 'buy', c,
+                 text: `${tick(c.symbol)} · limit buy L${o.level} ` +
+                       `${price(o.price, c.price_prec)} ${pct(o.delta_pct)}` });
+    }
+    if (!c.levels) {
+      const why = c.paused ? 'paused'
+        : c.buys_paused ? 'buying paused'
+        : c.entry_trigger ? `waiting for trigger ${price(c.entry_trigger.price, c.price_prec)}`
+        : '';
+      out.push({ rank: 3, kind: 'empty', c, text: `${tick(c.symbol)} · 0 grids` + (why ? ` · ${why}` : '') });
+    }
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.c.index - b.c.index);
+}
+
+function renderAlerts(snap) {
+  const host = $('#alerts');
+  const items = alertList(snap);
+  const keep = new Set();
+  const nodes = items.map((a) => {
+    const key = `alert:${a.kind}:${a.key || ''}:${a.c.symbol}`;
+    keep.add(key);
+    const chip = cached(key, () => {
+      const b = el('button', 'alert');
+      b.onclick = () => openCoin(b.dataset.symbol);
+      return b;
+    });
+    chip.dataset.symbol = a.c.symbol;
+    const want = 'alert ' + a.kind;
+    if (chip.className !== want) chip.className = want;
+    setText(chip, a.text);
+    return chip;
+  });
+  dropCached('alert:', keep);
+  if (!nodes.length) {
+    nodes.push(cached('alertnone', () => el('span', 'alert-none', 'No alerts')));
+  }
+  syncChildren(host, nodes);
+}
+
 /* Cards persist and are patched, like every other repeating region -- see
    cached()/syncChildren(). Cheap, and it keeps text selection alive. Each card
    is {k: label, v: value, c: value class, sub, title, id: stable key}. */
@@ -724,6 +790,14 @@ const COLUMNS = [
     cell: (c) => { const t = el('td'); t.appendChild(symbolCell(c)); return t; } },
   { key: 'price', label: 'Price', sort: 'price',
     cell: (c) => el('td', 'num', price(c.price, c.price_prec)) },
+  { key: 'change', label: '24h', sort: 'change_24h',
+    cell: (c) => {
+      const v = c.change_24h;
+      const t = el('td', 'num ' + (v > 0 ? 'pos' : v < 0 ? 'chg-down' : 'dim'),
+                   v === null || v === undefined ? '—' : pct(v));
+      t.title = '24-hour price change (Kraken ticker)';
+      return t;
+    } },
   { key: 'levels', label: 'Levels', sort: 'levels',
     cell: (c) => { const t = el('td', 'num');
                    t.innerHTML = `${c.levels}<span class="dim">/${c.max_levels}</span>`; return t; } },
@@ -751,15 +825,20 @@ const COLUMN_KEYS = COLUMNS.map((c) => c.key);
 const COLUMN_BY_KEY = new Map(COLUMNS.map((c) => [c.key, c]));
 
 /* Saved order, repaired against the current column set: unknown keys (renamed
-   or removed since the order was saved) are dropped and new columns appended,
-   so a stale localStorage entry can never blank out the table. */
+   or removed since the order was saved) are dropped, and a new column slots in
+   right after the column it follows by default (else at the end), so a stale
+   localStorage entry can never blank out the table. */
 function columnOrder() {
   let saved = [];
   try {
     saved = (localStorage.getItem('gridbot.colOrder') || '').split(',').filter(Boolean);
   } catch (_) { /* storage unavailable */ }
   const order = saved.filter((k) => COLUMN_BY_KEY.has(k));
-  for (const key of COLUMN_KEYS) if (!order.includes(key)) order.push(key);
+  COLUMN_KEYS.forEach((key, i) => {
+    if (order.includes(key)) return;
+    const after = order.indexOf(COLUMN_KEYS[i - 1]);
+    order.splice(after < 0 ? order.length : after + 1, 0, key);
+  });
   return order;
 }
 
@@ -2120,6 +2199,7 @@ function render() {
   if (!S.snap || !S.meta) return;
   renderHeader(S.snap);
   renderTotals(S.snap);
+  renderAlerts(S.snap);
   renderAlloc(S.snap);
   renderQuadrant(S.snap);
   renderValue();

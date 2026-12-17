@@ -132,6 +132,12 @@ http://[hostIP]:8787/?token=DASHBOARD_TOKEN; the token is kept in a cookie after
   assets, no unrealized PnL), realized PnL, position value and unrealized as
   separate cards, plus total fees paid (both sides of every booked trade in the
   logs — already deducted from realized PnL).
+- Alerts row under the totals: grids MAXED OUT (red) or 85%+ used (amber),
+  every resting order on Kraken (limit buys, limit / target sells, with distance
+  from price), and every running coin holding 0 grids (with why: paused, buying
+  paused, waiting for an entry trigger). Click a chip to open that coin.
+- Coin table "24h" column: rolling 24-hour price change from Kraken's live
+  ticker (green up, yellow down).
 - Account value over time (1D / 1W / 1M / 3M / All), recorded every 10 minutes
   to `data/equity_history.jsonl`, with the period change and how much of it the
   bot banked.

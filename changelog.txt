@@ -786,3 +786,16 @@ Dec 10 - dashboard: Recent trades list (all coins) + longer bot log.
 
 Dec 10 - dashboard: Recent trades shows 50 rows at a time (was 200); "Show more"
   adds 50. Bot log unchanged (420 lines).
+
+Dec 17 - dashboard: 24h change column + alerts row.
+  - Coin table: new "24h" column (after Price), rolling 24-hour % change from
+    the ticker the price stream already receives (ccxt exchange.tickers,
+    Kraken WS change_pct) -- no extra API calls. Green up, yellow down, "--"
+    in --simulate. Sortable; a saved column order gets it slotted after Price.
+  - Alerts row between Totals and Account value, chips you can click to open
+    the coin: MAXED OUT (levels == max, red), nearly full (>= 85% of levels,
+    amber), every resting limit buy / limit sell / target sell (blue, with
+    distance from price), and every running coin with 0 grids (grey, tagged
+    paused / buying paused / waiting for trigger $X). "No alerts" when empty.
+  - Snapshot gains change_24h, pending_buy and pending_sell per coin.
+  NOTE: restart the bot to pick up the new snapshot fields.
