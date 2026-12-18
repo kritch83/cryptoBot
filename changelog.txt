@@ -802,3 +802,11 @@ Dec 17 - dashboard: 24h change column + alerts row.
 
 Dec 17 - dashboard: period cards (Realized today / 7 / 30 / 90 days) moved up,
   directly under the Totals cards (above Alerts).
+
+Dec 18 - dashboard: scanner probes log one line instead of a traceback.
+  Internet scanners send HTTP/2 / junk bytes to the dashboard port; aiohttp
+  answers 400 but logged a full ERROR traceback ("Pause on PRI/Upgrade").
+  A filter on the aiohttp.server logger now turns those (any
+  HttpProcessingError while parsing a request) into one WARNING:
+  "DASHBOARD: refused a non-browser request from <ip> (<error>)". Errors
+  from the dashboard's own handlers still log in full.

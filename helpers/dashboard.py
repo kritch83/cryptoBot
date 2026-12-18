@@ -1144,6 +1144,39 @@ this browser:</p>
 _background: set = set()   # long-lived tasks start() owns
 
 
+class _MalformedRequestFilter(logging.Filter):
+    """Turn aiohttp's traceback for an unparseable request into one line.
+
+    Anything reachable from the internet gets probed by scanners that send
+    raw HTTP/2, TLS or junk bytes to a plain-HTTP port. aiohttp already answers
+    400 and drops the connection, but logs a full ERROR traceback for most of
+    these ("Pause on PRI/Upgrade" is an HTTP/2 preface). Nothing is wrong with
+    the bot, so say who it was in one WARNING line and keep the log readable.
+    Real errors from the dashboard's own handlers are untouched.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        exc = record.exc_info[1] if record.exc_info else None
+        if exc is None or not str(record.msg).startswith("Error handling request"):
+            return True
+        try:
+            from aiohttp.http_exceptions import HttpProcessingError
+        except ImportError:
+            return True
+        if not isinstance(exc, HttpProcessingError):
+            return True
+        remote = record.args[0] if isinstance(record.args, tuple) and record.args else "?"
+        record.levelno, record.levelname = logging.WARNING, "WARNING"
+        record.msg = ("DASHBOARD: refused a non-browser request from %s (%s) -- "
+                      "usually an internet scanner; nothing reached the bot")
+        record.args = (remote, type(exc).__name__)
+        record.exc_info = record.exc_text = None
+        return True
+
+
+_malformed_filter = _MalformedRequestFilter()
+
+
 async def start(ctx: DashboardContext, host: str = DASHBOARD_HOST,
                 port: int = DASHBOARD_PORT):
     """Start the dashboard. Returns an AppRunner to clean up, or None.
@@ -1169,6 +1202,10 @@ async def start(ctx: DashboardContext, host: str = DASHBOARD_HOST,
     if not WEB_DIR.is_dir():
         logging.error("Dashboard NOT started: %s is missing", WEB_DIR)
         return None
+
+    server_log = logging.getLogger("aiohttp.server")
+    if _malformed_filter not in server_log.filters:
+        server_log.addFilter(_malformed_filter)
 
     runner = web.AppRunner(_make_app(ctx), access_log=None)
     await runner.setup()
